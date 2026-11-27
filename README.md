@@ -9,7 +9,7 @@ frozen position when revealed.
 Inspired by the **Cities of Earth** screensaver from
 [Screenomania](https://www.screenomania.com/).
 
-![World Clock (3D Wallpaper) running on Omarchy](preview.png)
+![World Clock (3D Wallpaper) running on Omarchy](https://raw.githubusercontent.com/spaceXrace/omarchy-world-clock/main/preview.png?v=1.1.0)
 
 Plugin ID: `spacexrace.worldclock`
 
