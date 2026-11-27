@@ -19,3 +19,11 @@ void earth_sun_vector(time_t timestamp, float sun[3]) {
     sun[1] = sin(dec);
     sun[2] = cos(dec) * cos(lon);
 }
+double earth_gmst(time_t timestamp) {
+    // Greenwich Mean Sidereal Time (IAU/USNO approximation relative to J2000.0).
+    double days = ((double)timestamp - 946728000.0) / 86400.0;
+    double deg = fmod(280.46061837 + 360.98564736629 * days, 360.0);
+    if (deg < 0)
+        deg += 360.0;
+    return deg * PI / 180.0;
+}

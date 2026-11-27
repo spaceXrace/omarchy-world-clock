@@ -19,19 +19,30 @@ def union_area(rects):
         area+=(b-a)*height
     return area
 
+def workspace_key(ws):
+    if not isinstance(ws,dict):return None
+    if ws.get('id'):return ('id',ws['id'])
+    if ws.get('address'):return ('address',ws['address'])
+    if ws.get('name'):return ('name',ws['name'])
+    return None
+
 def covered(monitor,clients):
     if not monitor.get('dpmsStatus',True):return True
     w,h=monitor['width']/monitor['scale'],monitor['height']/monitor['scale']
     if monitor.get('transform',0)%2:w,h=h,w
-    ox,oy=monitor['x'],monitor['y'];rects=[]
-    workspaces={monitor['activeWorkspace']['id']}
-    if monitor.get('specialWorkspace',{}).get('id',0):workspaces.add(monitor['specialWorkspace']['id'])
+    ox,oy=monitor['x'],monitor['y']
+    res=monitor.get('reserved') or (0,0,0,0)
+    rx0,ry0,rx1,ry1=res[0],res[1],w-res[2],h-res[3]
+    usable=(rx1-rx0)*(ry1-ry0)
+    if usable<=0:rx0,ry0,rx1,ry1,usable=0,0,w,h,w*h
+    rects=[]
+    workspaces={k for k in (workspace_key(monitor.get('activeWorkspace')),workspace_key(monitor.get('specialWorkspace'))) if k is not None}
     for c in clients:
         if not c.get('mapped') or c.get('hidden') or not c.get('visible',True):continue
-        if not c.get('pinned') and c['workspace']['id'] not in workspaces:continue
-        x,y=c['at'];cw,ch=c['size'];x0,y0=max(0,x-ox),max(0,y-oy);x1,y1=min(w,x+cw-ox),min(h,y+ch-oy)
+        if not c.get('pinned') and workspace_key(c.get('workspace')) not in workspaces:continue
+        x,y=c['at'];cw,ch=c['size'];x0,y0=max(rx0,x-ox),max(ry0,y-oy);x1,y1=min(rx1,x+cw-ox),min(ry1,y+ch-oy)
         if x1>x0 and y1>y0:rects.append((x0,y0,x1,y1))
-    return union_area(rects)/(w*h)>=.95
+    return union_area(rects)/usable>=.95
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -65,7 +76,7 @@ def main():
         except (OSError,KeyError) as e:print(f'Coverage detection unavailable: {e}',flush=True)
     # pidfd wakes immediately on child exit, without periodic process polling.
     pidfd=os.pidfd_open(child.pid);sel.register(pidfd,selectors.EVENT_READ)
-    paused=None;pending=time.monotonic()+1;event_buffer=""
+    paused=None;pending=time.monotonic()+.25;event_buffer=""
     def update():
         nonlocal paused
         try:
@@ -91,11 +102,15 @@ def main():
                         child.send_signal(signal.SIGUSR2);paused=False
                     else:
                         # Ignore title/urgent notifications: do not wake renderer for clock/title changes.
-                        relevant=('workspace','openwindow','closewindow','movewindow','changefloatingmode','fullscreen','monitor','configreloaded','activewindow','pin','movelayer','openlayer','closelayer','togglegroup','moveintogroup','moveoutofgroup')
+                        relevant=('workspace','openwindow','closewindow','movewindow','changefloatingmode','fullscreen','monitor','configreloaded','activewindow','activespecial','focusedmon','pin','movelayer','openlayer','closelayer','togglegroup','moveintogroup','moveoutofgroup')
                         event_buffer+=data.decode(errors='replace')
                         lines=event_buffer.split('\n');event_buffer=lines.pop()
                         if any(line.split('>>',1)[0].startswith(relevant) for line in lines):
-                            pending=time.monotonic()+.35
+                            # Check immediately when paused so resume is instant, plus a short
+                            # settle re-check for layout updates; debounce pauses briefly.
+                            if paused is not False:
+                                update()
+                            pending=time.monotonic()+.15
             if pending and time.monotonic()>=pending:
                 if events is not None:update()
                 pending=None

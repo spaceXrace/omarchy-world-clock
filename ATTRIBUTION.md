@@ -20,4 +20,9 @@ freeware distribution permits this use; downstream redistributors should make
 their own assessment.
 
 Solar position uses NOAA's fractional-year solar equations for declination and
-equation of time.
+equation of time, paired with a standard Greenwich Mean Sidereal Time (GMST)
+approximation for the 3D starfield.
+
+The offline Starlink constellation (`src/starlink.c`) is a deterministic,
+self-contained procedural orbital-shell model (nominal altitude, inclination,
+and plane spacing) computed locally with zero network access.

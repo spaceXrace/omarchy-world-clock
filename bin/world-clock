@@ -26,7 +26,7 @@ require_build_tools() {
 case "${1:-run}" in
   run)
     python3 "$root/tools/menu_extension.py" install
-    if [[ ! -x $binary || $root/src/main.c -nt $binary || $root/src/fonts.h -nt $binary ]]; then
+    if [[ ! -x $binary || $root/Makefile -nt $binary || $root/src/main.c -nt $binary || $root/src/solar.c -nt $binary || $root/src/solar.h -nt $binary || $root/src/starlink.c -nt $binary || $root/src/starlink.h -nt $binary || $root/src/fonts.h -nt $binary ]]; then
       require_build_tools
       mkdir -p "$cache_root/build"
       if ! make -C "$root" BUILD_DIR="$cache_root/build"; then
